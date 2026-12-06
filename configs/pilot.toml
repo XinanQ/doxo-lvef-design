@@ -7,9 +7,9 @@
 # the fallback. tests/test_config.py checks that W1 and this file still agree.
 #
 # Units: time in weeks, LVEF in percentage points (pp), doses in mg/kg before
-# normalizing. We freeze this file for the Week 5 pilot handoff. The final
-# evaluation gets its own frozen seeds. If something has to change after the
-# freeze, write down why in docs/weekly/.
+# normalizing. This file is frozen for the pilot handoff (Week 5, see
+# docs/weekly/W5.md). The final evaluation gets its own frozen seeds. If
+# something has to change after the freeze, write down why in docs/weekly/.
 
 [seeds]
 # Development seed (W1, the pilot, the schedule search). We've already looked at

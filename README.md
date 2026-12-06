@@ -22,9 +22,7 @@ python scripts/W4.py
 
 If the tests pass and the four scripts save their files in `outputs/`, you're
 good. `requirements.txt` pins the versions I test with, so everyone gets the
-same numbers. The scripts overwrite `outputs/`, so run the tests first (two of
-them compare W1's and W4's output with the committed CSVs) and check `git diff outputs/`
-afterwards.
+same numbers. The scripts overwrite `outputs/`, so run the tests first.
 
 ## What's where
 
@@ -51,10 +49,10 @@ files. `design.py` is the one that's left.
 | week | dates | what | status |
 |---|---|---|---|
 | 1 | Oct 19-23 | minimal end-to-end script | done, plus the Week 1 follow-ups from the Oct 29 reply (`docs/weekly/W1.md`) |
-| 2 | Oct 26-30 | simulator + unit tests | done (`docs/weekly/W2.md`); joint-session model notes still to write |
+| 2 | Oct 26-30 | simulator + unit tests | done (`docs/weekly/W2.md`) |
 | 3 | Nov 2-6 | check analytical vs numerical solution, fitting interface (`fit.py`) | done (`docs/weekly/W3.md`) |
 | 4 | Nov 9-13 | config and seed tests, failure logging, a recorded walkthrough, reviewing the fixed-schedule comparison | code and tests done (`docs/weekly/W4.md`); the recording and the review are still to do |
-| 5 | Nov 16-20 | freeze the pilot and hand it off | |
+| 5 | Nov 16-20 | freeze the pilot and hand it off | frozen (`docs/weekly/W5.md`); the recording is still to do |
 
 As the proposal asks, `scripts/W1.py` keeps working the whole time, even now that
 the package has its own fit, so nobody has to wait on new code.
