@@ -1,21 +1,31 @@
-# Code walkthrough (outline for the recording)
+# Running the simulations
 
-About ten minutes, from the repo root with the venv active. Every command here
-is also run by `tests/test_scripts.py`.
+For a full run, install the [pinned packages](../requirements.txt) in a
+Python 3.13 environment and run these commands from the project folder.
 
-1. The layout: `configs/pilot.toml` (all the settings), `src/doxo_lvef/`
-   (the package), `scripts/` (one script per week), `tests/`, `outputs/`.
-2. `python -m pytest`: everything passes.
-3. The model, `src/doxo_lvef/models.py`: L = L0 - b_R G_k - b_P H, the closed
-   form in `response_basis`, and the k*tau = 1 limit.
-   `python scripts/W2.py` draws the baseline trajectories.
-4. The check, `python scripts/W3.py`: the closed form against `solve_ivp`, and
-   the noiseless known-truth fit (grid 1.945 weeks, refined 2.000).
-5. The fit, `src/doxo_lvef/fit.py`: bounded least squares at each of the 60
-   half-lives, the RSS profile, the 95% set and its four classes, bound hits.
-6. The pilot, `python scripts/W4.py`: 3 cases x 3 schedules x 20 replicates.
-   Open `outputs/W4_fits.csv` (one row per fit, with its cap) and
-   `outputs/W4_summary.csv`, then `outputs/W4_bands.png`.
-7. Seeds and failures, `src/doxo_lvef/evaluate.py`: one stream per
-   (case, replicate), paired noise, failed fits kept as rows.
-8. `python scripts/W1.py` still runs and gives the Week 1 numbers.
+```sh
+python -m pytest
+python scripts/W1.py
+python scripts/W2.py
+python scripts/W3.py
+python scripts/W4.py
+python scripts/W4_compare.py
+python scripts/W5_profiles.py
+python scripts/W7.py
+python scripts/W8.py
+python scripts/evaluation.py
+```
+
+The tests compare the new fits with the saved results in `outputs/`.
+The scripts then regenerate the tables and figures.
+
+- [W1](weekly/W1.md) keeps the original fit. [W2](weekly/W2.md) and [W3](weekly/W3.md)
+  check the model and recover a known two-week half-life in a noiseless example.
+- [W4](weekly/W4.md) and the [schedule comparison](weekly/W4_comparison.md)
+  use the same simulated observations. The [W5 plots](weekly/W5_profiles.md)
+  show two of the fits. I kept the [pilot settings](weekly/W5.md) fixed.
+- [W7](weekly/W7.md) ranks the schedules. I used the first schedule from
+  [the second run](../outputs/W7_rerank.csv) in [design.toml](../configs/design.toml).
+- [W8](weekly/W8.md) writes [the screening results](../outputs/W8_ledger.csv).
+  The [evaluation](weekly/evaluation.md) reads this file for the model
+  comparisons. It uses all 54 primary conditions to compare estimation error.

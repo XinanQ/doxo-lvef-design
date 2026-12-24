@@ -1,12 +1,6 @@
-"""Week 1: minimal end-to-end script (simulate -> add noise -> bounded grid fit).
+"""Week 1 pilot with three cases, three schedules and three replicates.
 
-Model (recovery plus persistence):
-    dR/dt = b_R * E(t) - k * R,   dP/dt = b_P * E(t),   L(t) = L0 - R(t) - P(t)
-Time is in weeks and LVEF in percent. Only the three pilot cases and the three
-fixed schedules are used. Run `python scripts/W1.py` from the repo root; results go to outputs/.
-
-Since Week 2 it borrows one tested helper, profile_interval, from the package (src/doxo_lvef).
-The model and the grid fit are still its own, so the Week 1 numbers stay a fixed reference.
+This script keeps the original simulator, grid fit and interval rule.
 """
 import csv
 import platform
@@ -25,16 +19,10 @@ sys.path.insert(0, str(REPO / "src"))   # so we can import the package without i
 
 from doxo_lvef.identifiability import profile_interval   # noqa: E402
 
-# ---------------- settings ----------------
-# Development seed. We've already looked at results from it, so it must never be reused for the
-# final evaluation; those seeds get picked and frozen separately before the final runs.
+# Week 1 uses one stream for all cases and replicates.
 SEED = 20261019
-# All the noise comes from ONE random stream: case c, rep r gets the (c * N_REPS + r)-th block of
-# draws on the sorted union of visit weeks. So changing N_REPS, the case list or order, or adding
-# a visit week changes the other cases' noise too (editing a case's numbers in place doesn't).
-# Fine for this demo; from Week 4 each (case, rep) gets its own stream.
-N_REPS = 3          # quick check only; the Week 4 pilot will use 20
-TAU = 0.25          # effective input timescale in weeks (assumption, not a PK half-life)
+N_REPS = 3
+TAU = 0.25          # input time constant in weeks
 L0_TRUE = 75.0
 # Eight weekly doses at weeks 0-7; 1.25 mg/kg normalized by 2 mg/kg gives 0.625.
 DOSE_TIMES = np.arange(8.0)
@@ -44,12 +32,9 @@ CASES = [(2, 0.3, 2, 1), (4, 0.7, 8, 1), (1, 0.3, 8, 3)]
 # Baseline at week 0 plus four follow-up visits (stored as floats, in weeks).
 SCHEDULES = {"uniform": [0.0, 4.0, 10.0, 16.0, 20.0], "treatment": [0.0, 2.0, 6.0, 8.0, 20.0],
              "late": [0.0, 6.0, 12.0, 16.0, 20.0]}
-# Visit convention (confirmed in the Oct 29 reply): a visit in a dose week is taken just BEFORE
-# that week's dose, i.e. at the trough. H and G_k are continuous at a dose time, so "just
-# before" and "at t_j" give the same value. VISIT_OFFSET (weeks) moves follow-up visits later;
-# it matters a lot, since with tau = 0.25 one day after a dose already adds ~44% of its H term.
+# Follow-ups are just before the dose. The baseline stays at week 0.
 VISIT_OFFSET = 0.0
-# Bounds for (L0, b_R, b_P). They're just a search box for the synthetic experiment, not biology.
+# Bounds for L0, b_R and b_P.
 NAMES = ("L0", "b_R", "b_P")
 LOWER = np.array([50.0, 0.0, 0.0])
 UPPER = np.array([95.0, 6.0, 6.0])
@@ -63,7 +48,7 @@ PROFILE_CI_LEVEL = 0.95
 OUT_DIR = REPO / "outputs"
 
 
-# ---------------- model ----------------
+# model
 def basis(t, k):
     """Return H(t) and G_k(t), so that L(t) = L0 - b_R * G_k(t) - b_P * H(t).
 
@@ -96,7 +81,7 @@ def true_params(a, f_P, half_life):
     return dict(L0=L0_TRUE, b_R=a * (1 - f_P), b_P=a * f_P, k=np.log(2) / half_life)
 
 
-# ---------------- fitting ----------------
+# fitting
 def fit_grid(t, y, sigma):
     """For fixed k the model is linear in (L0, b_R, b_P): solve a bounded linear least-squares
     problem at every k on the grid and keep the smallest RSS. The whole RSS profile is returned.
@@ -111,13 +96,9 @@ def fit_grid(t, y, sigma):
     def solve(k):
         H, G = basis(t, k)
         X = np.column_stack([np.ones(len(t)), -G, -H])      # columns: L0, b_R, b_P
-        # bvls's default max_iter is the number of unknowns (3 here), and it can stop right at
-        # the optimum and still report success=False. 50 is plenty and changes no numbers.
         return lsq_linear(X, y, bounds=(LOWER, UPPER), method="bvls", max_iter=50)
 
     sols = [solve(k) for k in K_GRID]
-    # There's no "failed" label until the Week 3 fitting code, so for now a failed solve stops
-    # the run instead of quietly getting a normal-looking label.
     if any(sol.status <= 0 or not np.isfinite(sol.cost) for sol in sols):
         raise RuntimeError("lsq_linear failed at some k on the grid, stopping instead of guessing")
     rss = np.array([2.0 * sol.cost for sol in sols])        # sol.cost is RSS / 2
@@ -125,14 +106,11 @@ def fit_grid(t, y, sigma):
     best = int(np.argmin(rss))
     coef = coefs[best]
 
-    # Report problems instead of hiding them.
     tol = 1e-9 * (UPPER - LOWER)
     hit = (coef <= LOWER + tol) | (coef >= UPPER - tol)
     ci = profile_interval(HALF_LIVES, rss, sigma, PROFILE_CI_LEVEL, stuck_on_a_cap(coefs))
     status, low, high = ci["status"], ci["low"], ci["high"]
     grid_raw, at_edge = HALF_LIVES[best], best in (0, len(K_GRID) - 1)
-    # We don't refit without the cap, so all the note can say is that the point is on a cap,
-    # not that the cap is the ONLY thing ruling it out (see identifiability.py).
     capped = "side counted open (first ruled-out point is on a cap)"
     notes = [text for text, on in [(f"short {capped}", ci["low_set_by_cap"]),
                                    (f"long {capped}", ci["high_set_by_cap"]),
@@ -171,7 +149,7 @@ def half_life_text(r):
     return "--"
 
 
-# ---------------- main ----------------
+# main
 def main():
     rng = np.random.default_rng(SEED)
     # Shift follow-up visits by VISIT_OFFSET; the baseline stays before the first dose.
@@ -197,9 +175,6 @@ def main():
                 rows.append(dict(case=case_id, a=a, f_P=f_P, half_life_true=half_life, sigma=sigma, rep=rep,
                                  schedule=name, L0_hat=fit["L0"],
                                  b_R_true=p["b_R"], b_R_hat=fit["b_R"], b_P_true=p["b_P"], b_P_hat=fit["b_P"],
-                                 # half_life_hat is only filled in when the data pin the half-life down
-                                 # from both sides. half_life_grid_raw is the grid's best point, kept so
-                                 # nothing is hidden, but it is NOT an estimate, so don't average it.
                                  **{key: fit[key] for key in ("half_life_status", "half_life_hat",
                                                               "half_life_ci_low", "half_life_ci_high",
                                                               "half_life_grid_raw")},
@@ -221,8 +196,6 @@ def save_csv(rows):
     with open(OUT_DIR / "W1_fits.csv", "w", newline="", encoding="utf-8") as f:
         f.write(f"# seed={SEED} n_reps={N_REPS} tau={TAU} visit_offset={VISIT_OFFSET} "
                 f"profile_ci_level={PROFILE_CI_LEVEL} ci_ends=outer_grid_bracket\n")
-        # Versions get their own line: the regression test skips it, so a different patch version
-        # doesn't fail it for no reason, but we can still see what made the file.
         f.write(f"# env: python={platform.python_version()} numpy={np.__version__} "
                 f"scipy={scipy.__version__}\n")
         writer = csv.DictWriter(f, fieldnames=list(rows[0]), lineterminator="\n")

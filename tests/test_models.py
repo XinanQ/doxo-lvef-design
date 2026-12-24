@@ -54,8 +54,6 @@ def test_scalar_and_list_times_work():
 @pytest.mark.parametrize("bad_t, message", [(np.zeros((5, 1)), "1-D"), ([1.0, np.nan], "NaN"), ([np.inf], "inf")],
                          ids=["2-D", "NaN", "inf"])
 def test_weird_times_are_rejected(bad_t, message):
-    # A (5, 1) column of times would quietly broadcast into a (5, 8) answer without the check,
-    # and NaN would look like "before every dose" (so L = L0). Both should just be errors.
     with pytest.raises(ValueError, match=message):
         response_basis(bad_t, 0.3, PILOT)
 
@@ -245,7 +243,7 @@ def test_a_dose_adds_nothing_at_the_exact_dose_time():
 
 
 def test_one_day_after_a_dose_adds_about_44_percent():
-    # From the Oct 29 reply: with tau = 0.25, one day later adds ~44% of that dose's H term.
+    # With tau = 0.25, one day later adds ~44% of that dose's H term.
     # With a single dose it's exactly 1 - exp(-(1/7)/0.25) = 0.435.
     one_dose = Dosing(times=[0.0], q=[1.0], tau=0.25)
     H_day, _ = response_basis([1 / 7], 0.3, one_dose)
@@ -279,7 +277,7 @@ def test_closed_form_matches_solve_ivp_over_the_whole_grid():
 
 
 def test_solve_ivp_gives_the_value_from_just_before_the_dose():
-    # The s = 0 term from the Oct 29 reply. In the solve_ivp path a visit exactly at a dose time
+    # In the solve_ivp path a visit exactly at a dose time
     # is the start of a new piece, i.e. where the last piece ended. So it should match both
     # "just before the dose" and the closed form. (If the dose-time visits fell between two
     # pieces, they'd stay at 0 and L would come out as L0.)

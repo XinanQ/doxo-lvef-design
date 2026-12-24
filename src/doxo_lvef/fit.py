@@ -1,25 +1,7 @@
-"""The bounded fitting interface (Week 3): fit_lvef().
+"""Fit L = L0 - b_R G_k - b_P H by bounded least squares at each k.
 
-With k fixed, L = L0 - b_R G_k - b_P H is linear in (L0, b_R, b_P). So a fit goes
-over the half-life grid, solves a bounded linear least-squares problem at each k
-(lsq_linear with method "bvls") and keeps the RSS at every k (variable projection).
-RSS against half-life is the profile. That part is the same grid fit as
-scripts/W1.py. On top of it (Oct 29 and Nov 8 replies):
-
-  - refine=True refines an interior best point in log k between its two grid
-    neighbours (minimize_scalar with method="bounded", lsq_linear inside) and keeps
-    whichever RSS is lower. Fits at the bound (the grid end, or a coefficient on a
-    cap) or with b_R near zero aren't refined. The plain grid (refine=False) is the
-    default, since the pilot comparison, the schedule search and the Monte Carlo
-    summaries use it.
-  - Any other local minimum within 2 units of RSS/sigma^2 of the best one is kept
-    too (near_optimal), and refined with refine=True.
-  - The best point always comes with its 95% profile-likelihood set and the set's
-    class (identifiability.profile_set), the bound hits and the fitted nadir depth.
-  - Failed fits get their own status, since the proposal keeps them in the
-    denominator (loss 100).
-
-covers_truth() is the coverage check from the Nov 10 reply (simulations only).
+The pilot uses a grid of half-lives. For the noiseless check I also
+refine the minimum in log k between neighboring grid points.
 """
 import numpy as np
 from scipy.optimize import lsq_linear, minimize_scalar
@@ -41,10 +23,7 @@ NADIR_POINTS = 4001
 
 
 def fit_settings(cfg):
-    """The half-life grid, the bounds and the profile level from the [fit] section of the config.
-
-    returns a dict to pass straight on:  fit_lvef(t, y, dosing, sigma, **fit_settings(cfg))
-    """
+    """Read the grid, parameter bounds and profile level for fit_lvef."""
     f = cfg["fit"]
     bounds = np.array([f["L0_bounds"], f["b_R_bounds"], f["b_P_bounds"]], dtype=float)
     return {"half_lives": np.geomspace(f["half_life_min_weeks"], f["half_life_max_weeks"], f["n_grid"]),
@@ -52,16 +31,9 @@ def fit_settings(cfg):
 
 
 def solve_at_k(t, y, k, dosing, lower, upper):
-    """Best (L0, b_R, b_P) with k held fixed: one bounded linear least-squares problem.
-
-    returns (coefs, rss, ok). coefs are clipped into the bounds, and rss is worked out
-    from the clipped coefs. ok is False if lsq_linear failed (status <= 0) or the RSS
-    isn't finite.
-    """
+    """Solve for L0, b_R and b_P at a fixed rate. Return coefficients, RSS and solver status."""
     H, G = response_basis(t, k, dosing)
     X = np.column_stack([np.ones(t.size), -G, -H])          # columns: L0, b_R, b_P
-    # bvls's default max_iter is the number of unknowns (3 here), and it can stop right at the
-    # optimum and still report success=False. 50 is plenty (same as W1).
     sol = lsq_linear(X, y, bounds=(lower, upper), method="bvls", max_iter=50)
     coefs = np.clip(sol.x, lower, upper)
     rss = float(np.sum((y - X @ coefs) ** 2))
@@ -69,13 +41,7 @@ def solve_at_k(t, y, k, dosing, lower, upper):
 
 
 def local_minima(delta, tie_tol=TIE_TOL):
-    """Grid indices of the local minima of a profile, in grid order.
-
-    A run of tied neighbours (within tie_tol) counts as one stretch, and a stretch is a
-    minimum if the values on both sides of it are higher; it's reported by its lowest
-    point. So a completely flat profile (b_R = 0) has exactly one minimum. A grid end
-    counts as a minimum if its one neighbour is higher.
-    """
+    """Return the lowest point in each local minimum, treating adjacent ties as one."""
     delta = np.asarray(delta, dtype=float)
     runs = np.split(np.arange(delta.size), np.flatnonzero(np.abs(np.diff(delta)) > tie_tol) + 1)
     minima = []
@@ -89,11 +55,7 @@ def local_minima(delta, tie_tol=TIE_TOL):
 
 
 def refine_between(t, y, dosing, lower, upper, k_low, k_high):
-    """Bounded 1-D search for the lowest RSS in log k between k_low and k_high (the two grid
-    neighbours of a best point), with lsq_linear inside.
-
-    returns (k, coefs, rss, ok) at the point it ends on.
-    """
+    """Minimize RSS over log k between two grid points."""
     def objective(log_k):
         _, r, ok = solve_at_k(t, y, np.exp(log_k), dosing, lower, upper)
         return r if ok else np.inf
@@ -106,49 +68,17 @@ def refine_between(t, y, dosing, lower, upper, k_low, k_high):
 
 
 def nadir_depth(L0, b_R, b_P, k, dosing, t_from, t_to):
-    """How far the curve gets below L0 between t_from and t_to (Nov 8 reply): L0 minus the
-    lowest point of the curve, looked for on NADIR_POINTS evenly spaced times."""
+    """Drop from baseline to the lowest fitted LVEF between visits."""
     t = np.linspace(t_from, t_to, NADIR_POINTS)
     return float(L0 - simulate_lvef(t, L0, b_R, b_P, k, dosing).min())
 
 
 def fit_lvef(t, y, dosing, sigma, *, half_lives, lower, upper, level=0.95, refine=False):
-    """Fit L0, b_R, b_P and k to LVEF data y at times t.
+    """Fit the observations and return the best fit, nearby minima and RSS profile.
 
-    t, y       : 1-D arrays, same length (weeks, pp)
-    dosing     : inputs.Dosing
-    sigma      : the noise SD (> 0). The fit itself doesn't use it; it's only for the
-                 95% set and the "within 2 units of RSS/sigma^2" rule.
-    half_lives, lower, upper, level : the grid and bounds, usually **fit_settings(cfg).
-                 lower and upper are (L0, b_R, b_P).
-    refine     : False = plain grid (the default, for the pilot). True = refine the
-                 minimum (and any near-optimal one), for reported numbers.
-
-    returns a dict:
-        status          "ok" or "failed"
-        L0, b_R, b_P, k, rss
-                        the best fit (refined if refine=True and it was allowed). NaN if failed.
-        half_life       ln 2 / k at the best fit: the point estimate. Never report it without
-                        the class and set below, and never average it. None if b_R = 0 (then k
-                        isn't in the model; k is still filled in, so the curve can be drawn).
-        half_life_grid  the best grid point, before any refinement (None if b_R = 0)
-        refined         True if the best fit came from the refinement
-        half_life_class identified, open above, open below or uninformative ("failed" if failed)
-        set_low, set_high
-                        the lowest and highest half-life in the 95% set (weeks)
-        set_has_gap     True if the 95% set isn't one piece
-        nadir_depth     L0 minus the lowest point of the fitted curve between the first and
-                        last visit
-        at_grid_end     True if the best half-life is at the grid's end (a k boundary hit)
-        on_cap          True if the best fit has b_R or b_P on its upper bound or L0 on either
-                        bound (a bound hit)
-        coef_at_bound   names of the coefficients on any bound, e.g. "b_P" (b_P = 0 counts here)
-        notes           the bound hits and anything else worth knowing, "; "-separated
-        near_optimal    list of the local minima within 2 units of RSS/sigma^2 of the best,
-                        best first: dicts with grid_index, half_life, k, L0, b_R, b_P, rss,
-                        delta = (rss - best rss) / sigma^2 and refined
-        profile         dict of arrays over the grid: half_lives, rss, coefs (n, 3), at_cap,
-                        solver_ok, delta and in_set (True where the grid point is in the 95% set)
+    Bounds follow the order (L0, b_R, b_P). With refine=True, the search
+    includes interior minima within two scaled RSS units of the best fit.
+    At b_R = 0 the curve is independent of k, so half_life is None.
     """
     t = check_times(t)
     y = np.asarray(y, dtype=float)
@@ -164,7 +94,6 @@ def fit_lvef(t, y, dosing, sigma, *, half_lives, lower, upper, level=0.95, refin
     if lower.shape != (3,) or upper.shape != (3,) or not np.all(lower < upper):
         raise ValueError("lower and upper should be 3 numbers each (L0, b_R, b_P) with lower < upper")
 
-    # ---- the plain grid ----
     last = half_lives.size - 1
     k_grid = np.log(2) / half_lives                  # fast -> slow, so k goes DOWN along the grid
     solved = [solve_at_k(t, y, k, dosing, lower, upper) for k in k_grid]
@@ -174,9 +103,7 @@ def fit_lvef(t, y, dosing, sigma, *, half_lives, lower, upper, level=0.95, refin
     tol = BOUND_TOL * (upper - lower)
 
     def capped(c):
-        # Names of the coefficients on a cap: b_R or b_P on its upper bound, or L0 on either bound.
-        # b_R = 0 or b_P = 0 isn't a cap: amplitudes >= 0 is part of the model, while 6 and [50, 95]
-        # are just our search box.
+        # Zero amplitude is a model boundary. Only the upper bounds count as caps.
         return [name for name, value, lo, hi, tol_ in zip(NAMES, c, lower, upper, tol)
                 if value >= hi - tol_ or (name == "L0" and value <= lo + tol_)]
 
@@ -191,7 +118,6 @@ def fit_lvef(t, y, dosing, sigma, *, half_lives, lower, upper, level=0.95, refin
                 "notes": f"lsq_linear failed at {np.sum(~solver_ok)} grid point(s)",
                 "near_optimal": [], "profile": profile}
 
-    # ---- the best point and any near-optimal ones ----
     delta = (rss - rss.min()) / sigma ** 2
     grid_best = int(np.argmin(rss))
     candidates = [i for i in local_minima(delta) if delta[i] <= NEAR_OPTIMAL_DELTA]
@@ -200,7 +126,6 @@ def fit_lvef(t, y, dosing, sigma, *, half_lives, lower, upper, level=0.95, refin
     for i in candidates:
         entry = {"grid_index": i, "half_life": float(half_lives[i]), "k": float(k_grid[i]),
                  **dict(zip(NAMES, coefs[i].tolist())), "rss": float(rss[i]), "refined": False}
-        # Not at the bound (grid end or a cap) and not b_R near zero: only then refine.
         if refine and 0 < i < last and abs(coefs[i, 1]) > tol[1] and not profile["at_cap"][i]:
             k, c, r, ok = refine_between(t, y, dosing, lower, upper, k_grid[i + 1], k_grid[i - 1])
             if ok and r < rss[i]:                     # keep whichever is lower
@@ -212,7 +137,6 @@ def fit_lvef(t, y, dosing, sigma, *, half_lives, lower, upper, level=0.95, refin
         entry["delta"] = (entry["rss"] - near_optimal[0]["rss"]) / sigma ** 2
     best = near_optimal[0]
 
-    # ---- the 95% set and its class ----
     # With refinement, the refined points go into the profile too, so the rise is measured from
     # the refined minimum (and a very narrow set still has its best point in it).
     extra = [e for e in near_optimal if e["refined"]]
@@ -223,11 +147,9 @@ def fit_lvef(t, y, dosing, sigma, *, half_lives, lower, upper, level=0.95, refin
     profile["delta"] = (rss - rss_all.min()) / sigma ** 2
     profile["in_set"] = profile["delta"] <= pset["threshold"]
 
-    # ---- bound hits, nadir depth, notes ----
     best_coefs = np.array([best[name] for name in NAMES])
     b_R_zero = bool(abs(best["b_R"]) <= tol[1])
-    # With b_R = 0 the profile is flat by construction and the argmin is just a tie-break,
-    # so it's not a real grid edge.
+    # A flat profile picks the first grid point by convention.
     at_grid_end = best["grid_index"] in (0, last) and not b_R_zero
     caps = capped(best_coefs)
     depth = nadir_depth(*best_coefs, best["k"], dosing, t.min(), t.max())
@@ -251,19 +173,10 @@ def fit_lvef(t, y, dosing, sigma, *, half_lives, lower, upper, level=0.95, refin
 
 
 def covers_truth(t, y, dosing, sigma, result, true_half_life, *, lower, upper, level=0.95):
-    """Does the 95% set of a fit contain the true half-life? (Nov 10 reply, simulations only)
+    """Check coverage at the true simulated half-life, which can fall between grid points.
 
-    This doesn't use the grid for the true value. It solves the bounded linear problem once
-    more at the true half-life and compares that RSS with the minimum:
-
-        covered  if  (RSS(h_true) - RSS_min) / sigma^2 <= chi2.ppf(level, 1)
-
-    RSS_min is the refined minimum when the best grid point is interior, and the grid
-    minimum when it's at the grid end. If RSS(h_true) is lower than that, it becomes the
-    minimum, so the statistic is never negative.
-
-    result  : what fit_lvef returned for the same t, y and bounds
-    returns : True or False, or None for a failed fit
+    Refine an interior grid minimum and include the fit at the true rate
+    when taking the minimum RSS. A failed fit has no coverage result.
     """
     if result["status"] != "ok":
         return None

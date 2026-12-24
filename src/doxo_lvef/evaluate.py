@@ -1,20 +1,7 @@
-"""Running the pilot (Week 4): simulate, fit and summarize the three fixed schedules.
+"""Week 4 pilot runs.
 
-    pilot_data()   one simulated dataset for a case and replicate
-    run_pilot()    every case x replicate x schedule, one row per fit
-    summarize()    the Monte Carlo summaries for each case and schedule
-
-Seeds: every (case, replicate) gets its own random stream, made from the development
-seed, the case number and the replicate number. So changing the number of replicates,
-or editing or adding a case, doesn't change anybody else's noise. The noise is drawn
-once on the baseline plus all nine candidate weeks and shared by the schedules, so
-they're compared on the same noise (paired), and a new schedule on the candidate grid
-doesn't change it either.
-
-The cap on b_R (Nov 10 reply): 6 is the declared bound for all pilot results. A fit
-that ends with b_R on the cap gets fitted once more with a cap of 12, both results are
-kept as separate rows, and the fit is "cap-dependent" if its class or the low end of
-its 95% set changes. Every row says which cap it was fitted with.
+Draw errors once per case and replicate so schedules share the same
+observations at common visits. Keep cap refits separate from the main fits.
 """
 import numpy as np
 
@@ -32,16 +19,12 @@ def pilot_times(cfg, dosing):
 
 
 def noise_stream(seed, case_id, rep):
-    """The random stream for one (case, replicate). Nothing else uses it."""
+    """One stream per case and replicate."""
     return np.random.default_rng([seed, case_id, rep])
 
 
 def pilot_data(cfg, dosing, case_id, rep):
-    """One simulated dataset: the truth for this case plus this replicate's noise.
-
-    returns (t, y, truth): the times from pilot_times, noisy LVEF at those times, and the
-    true parameters as a dict (L0, b_R, b_P, k). A schedule picks its visits out of t.
-    """
+    """Simulate LVEF at every candidate week before selecting the visits."""
     case = cfg["cases"][case_id]
     truth = params_from_case(case["a"], case["f_P"], case["half_life_weeks"], cfg["truth"]["L0"])
     t = pilot_times(cfg, dosing)
@@ -79,12 +62,7 @@ def _row(case_id, case, rep, schedule, truth, t, y, dosing, result, settings):
 
 
 def run_pilot(cfg=None, n_reps=None):
-    """Fit every case x replicate x schedule on the plain grid. Returns a list of rows (dicts).
-
-    Each fit gives one row with the declared cap on b_R. A fit with b_R on that cap gives a
-    second row, fitted with the refit cap, and both rows get cap_dependent (True or False).
-    Failed fits stay in as rows with status "failed", so they're still in the denominator.
-    """
+    """Fit each schedule. Repeat fits at the b_R cap with the higher bound."""
     cfg = load_config() if cfg is None else cfg
     n_reps = cfg["pilot"]["n_reps"] if n_reps is None else n_reps
     dosing = dosing_from_config(cfg)
@@ -113,20 +91,10 @@ def run_pilot(cfg=None, n_reps=None):
 
 
 def summarize(rows, declared_cap):
-    """Monte Carlo summaries for each case and schedule, from the rows at the declared cap.
+    """Summarize the original fits by case and schedule.
 
-    For each (case, schedule):
-        n, failed                 replicates, and how many fits failed
-        one count per class       identified, open above, open below, uninformative
-        covered, covered_of       fits whose 95% set contains the true half-life, out of the
-                                  fits that didn't fail. Counts, not percentages: with 20
-                                  replicates this is only a smoke test.
-        median_width_log2         median width of the 95% set, in log2(half-life)
-        n_identified, median_abs_log2_error
-                                  half-life error |log2(estimate / truth)|, within the
-                                  identified fits only (None if there aren't any)
-        b_R_on_cap, cap_dependent how many fits ended with b_R on the declared cap, and how
-                                  many of those changed class or low end with the refit cap
+    Coverage uses fits with a known coverage result. Half-life errors use
+    the identified fits. Width is log2(high / low).
     """
     groups = {}
     for row in rows:

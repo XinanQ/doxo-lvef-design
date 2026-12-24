@@ -1,9 +1,4 @@
-"""Unit tests for identifiability.py: profile_set (the Nov 8 classes, used by fit.py)
-and profile_interval (the Week 1 labels, used by W1).
-
-These use made-up profiles where we know the answer, so they don't depend on the
-model or the fit at all. The checks on real fits are in test_w1_fit.py and test_fit.py.
-"""
+"""Check the Week 1 interval and Week 3 profile set on known curves."""
 import numpy as np
 import pytest
 from scipy.stats import chi2
@@ -163,7 +158,7 @@ def test_bad_input_is_rejected(kwargs):
         profile_interval(**args)
 
 
-# ---------- profile_set: the four classes from the Nov 8 reply ----------
+# Week 3 profile classes
 
 @pytest.mark.parametrize("center, label", [(3.0, "identified"), (52.0, "open above"), (0.1, "open below")])
 def test_profile_set_class_depends_on_which_grid_ends_the_set_reaches(center, label):

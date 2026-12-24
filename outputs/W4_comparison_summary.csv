@@ -1,0 +1,15 @@
+# seed=20261019 n_reps=20
+# env: python=3.13.13 numpy=2.3.4 scipy=1.16.2
+case,schedule,n,failed,mean_rss,mean_norm_amp_loss
+0,uniform,20,0,1.82603,0.815467
+0,treatment,20,0,1.00606,0.9225
+0,late,20,0,1.50168,1.39365
+1,uniform,20,0,1.24706,0.210845
+1,treatment,20,0,0.895428,0.294686
+1,late,20,0,1.07061,0.279615
+2,uniform,20,0,20.2464,5.11597
+2,treatment,20,0,20.3171,9.06945
+2,late,20,0,21.2498,4.34727
+all,uniform,60,0,7.77315,2.04743
+all,treatment,60,0,7.40618,3.42888
+all,late,60,0,7.94071,2.00684

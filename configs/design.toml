@@ -1,0 +1,89 @@
+# The dosing, bounds and half-life grid are in pilot.toml.
+
+[constraints]
+# A schedule is feasible if it has at least one follow-up by week 6 and at least
+# one at or after week 12 (proposal).
+early_by_week = 6.0
+late_from_week = 12.0
+
+[search]
+# Ranking objective: the normalized squared amplitude error, averaged over b_R/a
+# and b_P/a, then equally over cases and replicates. A failed fit counts as 100.
+failed_loss = 100.0
+# 20 paired replicates per development case for the search over all feasible
+# schedules, then 100 fresh ones for the top five.
+n_reps = 20
+n_top = 5
+n_reps_rerank = 100
+
+# The six development cases: a = 2, f_P = 0.3, half-life 0.5 / 2 / 8 weeks, noise
+# SD 1 and 3. They're only for choosing the schedule.
+[[search.cases]]
+a = 2.0
+f_P = 0.3
+half_life_weeks = 0.5
+noise_sd = 1.0
+
+[[search.cases]]
+a = 2.0
+f_P = 0.3
+half_life_weeks = 2.0
+noise_sd = 1.0
+
+[[search.cases]]
+a = 2.0
+f_P = 0.3
+half_life_weeks = 8.0
+noise_sd = 1.0
+
+[[search.cases]]
+a = 2.0
+f_P = 0.3
+half_life_weeks = 0.5
+noise_sd = 3.0
+
+[[search.cases]]
+a = 2.0
+f_P = 0.3
+half_life_weeks = 2.0
+noise_sd = 3.0
+
+[[search.cases]]
+a = 2.0
+f_P = 0.3
+half_life_weeks = 8.0
+noise_sd = 3.0
+
+[selected]
+# The schedule that came out on top of the re-ranking (outputs/W7_rerank.csv).
+# tests/test_design.py checks that this still matches the saved re-ranking.
+schedule = [0.0, 6.0, 10.0, 12.0, 20.0]
+
+[conditions]
+# The baseline evaluation grid: 3 amplitudes x 3 persistent fractions x 3
+# half-lives x 2 noise levels = 54 primary conditions, plus 6 persistent-only
+# controls (3 amplitudes x 2 noise levels with b_R = 0, so there's no half-life).
+amplitudes = [1.0, 2.0, 4.0]
+persistent_fractions = [0.0, 0.3, 0.7]
+half_lives_weeks = [0.5, 2.0, 8.0]
+noise_sds = [1.0, 3.0]
+
+[screen]
+# A truth goes into the discrimination Monte Carlo for a question only if its
+# noiseless statistic lambda = RSS(best competing fit) / sigma^2 is at least this.
+lambda_min = 4.0
+
+[evidence]
+# The AIC rule from the proposal, with sigma known: AIC = RSS / sigma^2 + 2 p.
+# p counts the mean parameters, L0 included.
+n_params_persistent_only = 2
+n_params_recovery_only = 3
+n_params_mixed = 4
+# A difference above this supports the larger family; otherwise it's unresolved.
+aic_threshold = 2.0
+# Repeat the AIC comparisons with a wider range for the half-life.
+half_life_max_sensitivity_weeks = 104.0
+
+[seeds]
+# Only for evaluation. The search and reranking use the seed in pilot.toml.
+evaluation = 20261207

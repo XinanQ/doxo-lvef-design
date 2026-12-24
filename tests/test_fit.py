@@ -1,19 +1,4 @@
-"""Tests for the bounded fitting interface (fit.py).
-
-The first one is the test the Oct 29 reply asked for: on a noiseless case,
-refinement moves the half-life by less than one grid step. The second one makes
-sure the plain grid gives W1's fits, and that the 95% set and its class come out
-the same when worked out from W1's own profile. The others each cover one rule:
-  - no refinement at the grid end, with b_R = 0 or on a cap;
-  - keeping whichever RSS is lower;
-  - the second-minimum rule;
-  - the 95% set measured from the refined minimum;
-  - the nadir depth, clipping, "failed" and bad input.
-The coverage check from the Nov 10 reply is at the end.
-
-Some use a made-up profile in place of solve_at_k, because none of our real fits
-has a second minimum or a failed solve.
-"""
+"""Grid fits, local refinement and coverage on simulated LVEF data."""
 import importlib.util
 from pathlib import Path
 
@@ -49,7 +34,7 @@ def fake_profile(rss_of_half_life):
     return solve
 
 
-# ---------- the test the Oct 29 reply asked for ----------
+# Noiseless fit
 
 def test_refinement_moves_the_half_life_less_than_one_grid_step():
     # Noiseless a = 4, f_P = 0.3, half-life 2, with sigma = 0.25 (identified on all three
@@ -134,7 +119,7 @@ def test_no_refinement_at_the_grid_end():
 
 def test_no_refinement_on_a_cap():
     # Noiseless data with b_R = 9, above the cap of 6. The fit stops at b_R = 6 and makes up for it
-    # with a slower recovery (1.42 weeks instead of 1): the b_R / k ridge from the Nov 8 reply, where
+    # with a slower recovery (1.42 weeks instead of 1): the b_R / k ridge, where
     # the cap acts as a lower bound on the half-life. A fit on a cap counts as "at the bound", so it
     # isn't refined and gets flagged.
     t = np.array(CFG["schedules"]["uniform"])
@@ -198,8 +183,7 @@ def test_a_second_minimum_within_2_is_refined_and_kept(monkeypatch):
 
 
 def test_the_95_set_is_measured_from_the_refined_minimum(monkeypatch):
-    # The Oct 29 reply lists profile-likelihood intervals as a place where the refined minimum
-    # should be used. Fake a smooth profile RSS = 10 + c ln(h/2)^2 (sigma = 1): the real minimum is
+    # For the profile RSS = 10 + c ln(h/2)^2 (sigma = 1): the real minimum is
     # 10 at 2 weeks, between grid points. c is picked so that the grid point 3 steps above the best
     # one is just inside the 95% set when the rise is measured from the grid's minimum, and just
     # outside when it's measured from the refined one.
@@ -282,7 +266,7 @@ def test_bad_input_is_rejected():
         fit_lvef(t, y, DOSING, 1.0, **{**SETTINGS, "half_lives": HALF_LIVES[::-1]})
 
 
-# ---------- coverage (Nov 10 reply) ----------
+# Coverage
 
 def test_coverage_on_noiseless_data():
     # The true half-life fits perfectly, so it's covered. 20 weeks is far outside the 95% set
@@ -321,4 +305,3 @@ def test_coverage_of_a_failed_fit_is_none(monkeypatch):
     t, y = noiseless("uniform", 4, 0.3, 2)
     result = fit_lvef(t, y, DOSING, 0.25, **SETTINGS)
     assert covers_truth(t, y, DOSING, 0.25, result, 2.0, **BOUNDS) is None
-

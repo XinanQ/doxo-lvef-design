@@ -2,3 +2,14 @@
 __pycache__/
 *.pyc
 .pytest_cache/
+
+/data/raw/*
+!/data/raw/.gitkeep
+/data/extracted/*
+!/data/extracted/.gitkeep
+/deliverables/
+/outputs/evaluation/
+/outputs/experimental/
+/outputs/figures/
+*.npz
+*.csv.gz
