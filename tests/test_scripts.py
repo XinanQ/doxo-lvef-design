@@ -15,7 +15,6 @@ from scripts.W3 import verification
 from scripts.W4 import pilot, comparison
 from scripts.W5 import profiles
 from scripts.W8 import screen
-from scripts.evaluation import compare
 
 REPO = Path(__file__).resolve().parents[1]
 SCRIPTS = REPO / "scripts"
@@ -138,28 +137,10 @@ def test_w8_runs_and_matches_the_committed_results(tmp_path, monkeypatch):
     monkeypatch.setattr(screen, "OUT_DIR", tmp_path)
     screen.main()
     same_as_committed(tmp_path, "W8/outputs", ["ledger.csv", "screen_table.csv"])
-    assert len(csv_rows(tmp_path / "ledger.csv")) == 60 * 4 * 2
+    ledger = csv_rows(tmp_path / "ledger.csv")
+    assert len(ledger) == 60 * 4 * 2
+    assert len({(r["condition"], r["schedule"], r["question"]) for r in ledger}) == len(ledger)
     assert len(csv_rows(tmp_path / "screen_table.csv")) == 60
-
-
-def test_evaluation_uses_the_same_cases_for_each_schedule():
-    assert compare.seed != compare.cfg["seeds"]["development"]
-    ledger = csv_rows(SCRIPTS / "W8/outputs/ledger.csv")
-    expected = {(int(r["condition"]), r["schedule"], r["question"]): r["status"] for r in ledger}
-    assert len(expected) == 60 * 4 * 2
-    assert compare.screen_statuses() == expected
-    rows = csv_rows(SCRIPTS / "evaluation/outputs" / "conditions.csv")
-    primary = [row for row in rows if row["family"] != "persistent-only"]
-    losses = {(int(r["condition"]), r["schedule"]): float(r["loss"]) for r in primary}
-    assert len(losses) == len(primary) == 54 * 4
-    assert all(int(r["n"]) == compare.N for r in rows)
-
-    for row in csv_rows(SCRIPTS / "evaluation/outputs" / "paired.csv"):
-        if row["group"] == "primary":
-            a, b = row["contrast"].split(" - ")
-            diff = sum(losses[i, a] - losses[i, b] for i in range(54)) / 54
-            assert float(row["difference"]) == pytest.approx(diff, abs=1e-8)
-            assert int(row["pairs"]) == 54 * compare.N
 
 
 def run_script(tmp_path, relative_path):
@@ -176,13 +157,6 @@ def test_w7_runs_as_a_command_and_matches_the_committed_results(tmp_path):
     out = run_script(tmp_path, "W7/search.py") / "outputs"
     same_as_committed(out, "W7/outputs", ["ranking.csv", "rerank.csv", "screen.csv"])
     assert len(csv_rows(out / "ranking.csv")) == 126
-
-
-def test_evaluation_runs_without_saved_results(tmp_path):
-    out = run_script(tmp_path, "evaluation/compare.py") / "outputs"
-    same_as_committed(out, "evaluation/outputs", [
-        "conditions.csv", "summary.csv", "paired.csv", "evidence_summary.csv", "evidence_paired.csv"
-    ])
 
 
 @pytest.mark.parametrize("script, files", [

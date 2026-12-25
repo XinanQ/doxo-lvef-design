@@ -1,9 +1,0 @@
-# Independent noise draws per condition, shared across schedules.
-n = 200
-refinement_steps = 22
-
-# Sample the fitted curve every quarter week through week 20.
-trajectory_step = 0.25
-prediction_weeks = [30, 40]
-minimum_lvef = 0
-maximum_lvef = 100

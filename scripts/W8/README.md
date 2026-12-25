@@ -19,8 +19,9 @@ I had included a persistent part in all 36 mixed curves. With only five
 visits, recovery alone still fit closely enough that the largest `lambda`
 was 2.35. That explains the zeros in the last column.
 
-For the [next run](../evaluation/) I kept six persistent-only cases as
-controls for recovery and 18 recovery-only cases as controls for persistence.
+I kept six persistent-only cases as controls for recovery and 18
+recovery-only cases as controls for persistence. I recorded the visit
+weeks, cutoff and random seed in [design.toml](../../configs/design.toml).
 
 [screen_table.csv](outputs/screen_table.csv) puts the four schedules side
 by side. [ledger.csv](outputs/ledger.csv) gives the competing model, RSS

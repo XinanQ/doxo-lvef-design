@@ -22,9 +22,9 @@ The same schedule came first both times. What stood out to me was how
 close the top two were in the second run. Moving the week 16 visit to
 week 12 lowered the mean loss by only 0.00125.
 
-I kept weeks 6, 10, 12 and 20 in [design.toml](../../configs/design.toml)
-for the [independent comparison](../evaluation/). I also ran the
-[noiseless check](outputs/screen.csv) on all 126 combinations.
+I used weeks 6, 10, 12 and 20 in [Week 8](../W8/) alongside the three
+pilot schedules. I also saved the [noiseless check](outputs/screen.csv)
+for all 126 combinations.
 
 ```sh
 python scripts/W7/search.py
