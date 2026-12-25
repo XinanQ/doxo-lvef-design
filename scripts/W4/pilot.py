@@ -1,35 +1,22 @@
-"""Week 4: run the pilot (3 cases x 3 fixed schedules x 20 replicates) and summarize it.
-
-Everything comes from configs/pilot.toml. Each fit is done on the plain grid with the
-declared cap of 6 on b_R. A fit that ends on the cap is fitted once more with a cap of 12
-and both results are kept (see doxo_lvef.evaluate).
-
-Run from the repo root:  python scripts/W4.py   It writes four files in outputs/:
-    W4_fits.csv       one row per fit, with the cap it was fitted with
-    W4_failures.csv   the failed fits (just the header if there aren't any)
-    W4_summary.csv    the summaries for each case and schedule
-    W4_bands.png      replicate 0: the fitted curves for every half-life in the 95% set
-"""
-import csv
-import platform
+"""Fit the three pilot schedules and repeat cap hits with a wider bound."""
 import sys
 from pathlib import Path
 
 import matplotlib
-matplotlib.use("Agg")                 # just save the figure, don't open a window
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
-import scipy
 
-REPO = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO / "src"))   # so we can import the package without installing it
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[1] / "src"))
 
-from doxo_lvef.evaluate import pick_visits, pilot_data, run_pilot, summarize   # noqa: E402
-from doxo_lvef.fit import fit_lvef, fit_settings   # noqa: E402
-from doxo_lvef.inputs import dosing_from_config, load_config   # noqa: E402
-from doxo_lvef.models import simulate_lvef   # noqa: E402
+from doxo_lvef.results import save_csv
+from doxo_lvef.evaluate import pick_visits, pilot_data, run_pilot, summarize
+from doxo_lvef.fit import fit_lvef, fit_settings
+from doxo_lvef.inputs import dosing_from_config, load_config
+from doxo_lvef.models import simulate_lvef
 
-OUT_DIR = REPO / "outputs"
+OUT_DIR = HERE / "outputs"
 
 
 def main():
@@ -42,29 +29,12 @@ def main():
     OUT_DIR.mkdir(exist_ok=True)
     header = (f"# seed={cfg['seeds']['development']} n_reps={cfg['pilot']['n_reps']} "
               f"declared_b_R_cap={declared_cap:g} refit_b_R_cap={cfg['fit']['b_R_refit_cap']:g}")
-    save_csv(OUT_DIR / "W4_fits.csv", rows, list(rows[0]), header)
-    save_csv(OUT_DIR / "W4_failures.csv", failed, list(rows[0]), header)
-    save_csv(OUT_DIR / "W4_summary.csv", summary, list(summary[0]), header)
+    save_csv(OUT_DIR / "fits.csv", rows, list(rows[0]), header)
+    save_csv(OUT_DIR / "failures.csv", failed, list(rows[0]), header)
+    save_csv(OUT_DIR / "summary.csv", summary, list(summary[0]), header)
     print_summary(cfg, summary, len(failed))
     plot_bands(cfg)
     print(f"Saved {len(rows)} rows and the figure in {OUT_DIR}")
-
-
-def save_csv(path, rows, fieldnames, header):
-    # Plain "\n" line endings and utf-8, so the file comes out the same on Windows and Mac.
-    with open(path, "w", newline="", encoding="utf-8") as f:
-        f.write(header + "\n")
-        # Versions get their own line, which the regression test skips.
-        f.write(f"# env: python={platform.python_version()} numpy={np.__version__} scipy={scipy.__version__}\n")
-        writer = csv.DictWriter(f, fieldnames=fieldnames, lineterminator="\n")
-        writer.writeheader()
-        writer.writerows({key: text(value) for key, value in row.items()} for row in rows)
-
-
-def text(value):
-    if value is None:
-        return ""
-    return f"{value:.6g}" if isinstance(value, float) else value
 
 
 def print_summary(cfg, summary, n_failed):
@@ -115,7 +85,7 @@ def plot_bands(cfg):
     fig.suptitle(f"W4 pilot, replicate 0 (seed {cfg['seeds']['development']}): every fit in the 95% set, "
                  f"given b_R <= {cfg['fit']['b_R_bounds'][1]:g}")
     fig.tight_layout()
-    fig.savefig(OUT_DIR / "W4_bands.png", dpi=120)
+    fig.savefig(OUT_DIR / "bands.png", dpi=120)
     plt.close(fig)
 
 

@@ -1,32 +1,19 @@
-"""Week 2: baseline trajectories from the tested simulator (src/doxo_lvef).
-
-This is the "tested baseline trajectories" output for Week 2. It doesn't fit
-anything. It just draws what the model does, so we can all look at the same
-picture and sanity-check it before the Week 3 fitting code starts using it.
-
-Left panel : persistent-only, recovery-only and mixed responses, using the same
-             numbers as the proposal's Figure 2 (a = 4, half-life 2 weeks).
-Middle     : for the mixed curve, what R and P are doing underneath L.
-Right      : the mixed response at the three recovery half-lives in our scenario
-             grid (0.5, 2, 8 weeks), with the pilot visit weeks marked.
-
-Run from the repo root:  python scripts/W2.py   (saves outputs/W2_trajectories.png)
-"""
+"""Plot the recovering and persistent parts of the LVEF drop."""
 import sys
 from pathlib import Path
 
 import matplotlib
-matplotlib.use("Agg")                 # just save the figure, don't open a window
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-REPO = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO / "src"))   # so we can import the package without installing it
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[1] / "src"))
 
-from doxo_lvef.inputs import dosing_from_config, load_config, visit_times   # noqa: E402
-from doxo_lvef.models import params_from_case, simulate_lvef, simulate_states   # noqa: E402
+from doxo_lvef.inputs import dosing_from_config, load_config, visit_times
+from doxo_lvef.models import params_from_case, simulate_lvef, simulate_states
 
-OUT_DIR = REPO / "outputs"
+OUT_DIR = HERE
 
 
 def main():
@@ -78,10 +65,9 @@ def main():
     fig.suptitle("W2 baseline trajectories (noiseless; shading = dosing weeks 0-7, "
                  "visits in dose weeks are just before the dose)", fontsize=11)
     fig.tight_layout()
-    OUT_DIR.mkdir(exist_ok=True)
-    fig.savefig(OUT_DIR / "W2_trajectories.png", dpi=120)
+    fig.savefig(OUT_DIR / "trajectories.png", dpi=120)
     plt.close(fig)                    # otherwise figures pile up if main() gets called in a loop
-    print(f"Saved {OUT_DIR / 'W2_trajectories.png'}")
+    print(f"Saved {OUT_DIR / 'trajectories.png'}")
 
 
 if __name__ == "__main__":

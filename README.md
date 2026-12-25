@@ -1,31 +1,31 @@
 # When should we measure LVEF after doxorubicin?
 
-If left ventricular ejection fraction (LVEF) is still low at week 20,
-can we tell slow recovery from a lasting drop?
+If left ventricular ejection fraction (LVEF) is still low at week 20, how
+well can we tell slow recovery from a lasting drop? For our group project,
+I simulated LVEF in rats at baseline and at four follow-up visits.
 
-For our group project, I compared four ways to schedule LVEF measurements
-in a simulated rat study. Each schedule has a baseline at week 0 and four
-follow-ups. I used simulated data so I knew the true size of each part
-of the drop.
+The schedule I picked in [Week 7](scripts/W7/) used weeks 6, 10, 12 and 20.
+When I [tested it on 54 conditions](scripts/evaluation/) with new noise,
+moving the week 10 visit to week 16 lowered the mean loss from 1.854 to
+1.755. This loss measures how far off my estimates were for the recovering
+and persistent parts of the drop. The recovery half-life was hard to
+estimate with either schedule.
 
-| Schedule | Follow-up weeks | Mean loss on new simulations |
-| --- | --- | ---: |
-| uniform | 4, 10, 16, 20 | 1.924 |
-| treatment | 2, 6, 8, 20 | 1.913 |
-| late | 6, 12, 16, 20 | 1.755 |
-| selected | 6, 10, 12, 20 | 1.854 |
+## Weekly notes
 
-The loss measures how far off the estimates were for the recovering and
-persistent parts of the drop. Lower is better.
+| Week | What I worked on |
+| --- | --- |
+| [W1](scripts/W1/) | Fitting five measurements |
+| [W2](scripts/W2/) | Simulating recovery and persistence |
+| [W3](scripts/W3/) | Checking the formula and fitting a known half-life |
+| [W4](scripts/W4/) | Comparing three fixed schedules |
+| [W5](scripts/W5/) | Why different half-lives can fit the same data |
+| [W7](scripts/W7/) | Choosing four follow-up weeks |
+| [W8](scripts/W8/) | Checking what the visits can distinguish before adding noise |
+| [Evaluation](scripts/evaluation/) | Comparing four schedules on new simulations |
 
-The last two schedules differ by just one visit. The schedule with week 10
-came first in the [search](docs/weekly/W7.md). When I tried all 54 conditions
-with new noise, keeping the week 16 visit gave a lower mean loss.
-
-The recovery half-life was still hard to estimate. For the selected
-schedule, about 76% of the profile sets covered the whole range I tried,
-from 0.1 to 52 weeks. The [evaluation notes](docs/weekly/evaluation.md)
-show the paired differences between schedules.
+Week 6 was the handoff week. I kept the pilot settings in
+[configs](configs/) and the shared model and fitting code in [src](src/doxo_lvef/).
 
 ## Running the code
 
@@ -33,13 +33,20 @@ I used Python 3.13. From the project folder, with a virtual environment active, 
 
 ```sh
 python -m pip install -r requirements.txt
-python scripts/W3.py
+python -m pytest
 ```
 
-This fits a curve with a known two-week half-life and saves
-[the check plot](outputs/W3_check.png). The [walkthrough](docs/walkthrough.md)
-has the full run order. The scripts save their results in `outputs/`.
+Each weekly folder has its own commands and results. To repeat the full run
+in the same order, use
 
-The [weekly notes](docs/weekly/) follow the code in `scripts/`.
-The model and fitting functions are in `src/doxo_lvef/`, and the simulation
-settings are in `configs/`.
+```sh
+python scripts/W1/simulation.py
+python scripts/W2/trajectories.py
+python scripts/W3/verification.py
+python scripts/W4/pilot.py
+python scripts/W4/comparison.py
+python scripts/W5/profiles.py
+python scripts/W7/search.py
+python scripts/W8/screen.py
+python scripts/evaluation/compare.py
+```

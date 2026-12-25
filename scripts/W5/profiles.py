@@ -1,35 +1,22 @@
-"""Week 5 profiles: one flat profile explained, and the identifiability examples.
-
-The profile of a fit is (RSS(h) - RSS_min) / sigma^2 against the half-life h, with L0,
-b_R and b_P refitted at every h. The script draws two profiles from the pilot data
-(replicate 0, treatment schedule): case 0, where the profile rises on both sides, and
-case 2, where it's flat. Then it prints three small examples of why a profile goes flat:
-
-    1. the rank condition: for a fixed k, L0, b_R and b_P need {1, G_k, H} to be
-       linearly independent on the visits
-    2. b_R = 0: k isn't in the model any more, so the profile is exactly flat
-    3. k -> 0: G_k turns into H, so b_R and b_P can't be split
-
-Run from the repo root:  python scripts/W5_profiles.py   It writes outputs/W5_profiles.png
-"""
+"""Plot two treatment profiles and check when the recovery rate drops out."""
 import sys
 from pathlib import Path
 
 import matplotlib
-matplotlib.use("Agg")                 # just save the figure, don't open a window
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 from scipy.stats import chi2
 
-REPO = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO / "src"))   # so we can import the package without installing it
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[1] / "src"))
 
-from doxo_lvef.evaluate import pick_visits, pilot_data   # noqa: E402
-from doxo_lvef.fit import fit_lvef, fit_settings   # noqa: E402
-from doxo_lvef.inputs import dosing_from_config, load_config, visit_times   # noqa: E402
-from doxo_lvef.models import response_basis, simulate_lvef   # noqa: E402
+from doxo_lvef.evaluate import pick_visits, pilot_data
+from doxo_lvef.fit import fit_lvef, fit_settings
+from doxo_lvef.inputs import dosing_from_config, load_config, visit_times
+from doxo_lvef.models import response_basis, simulate_lvef
 
-OUT_DIR = REPO / "outputs"
+OUT_DIR = HERE
 SCHEDULE, REP = "treatment", 0
 
 
@@ -37,7 +24,6 @@ def main():
     cfg = load_config()
     dosing = dosing_from_config(cfg)
     settings = fit_settings(cfg)
-    OUT_DIR.mkdir(exist_ok=True)
     plot_profiles(cfg, dosing, settings)
     rank_example(cfg, dosing)
     zero_b_R_example(cfg, dosing, settings)
@@ -65,7 +51,7 @@ def plot_profiles(cfg, dosing, settings):
     axes[0].set_ylabel("(RSS - min RSS) / sigma^2")
     axes[0].legend(fontsize=8)
     fig.tight_layout()
-    fig.savefig(OUT_DIR / "W5_profiles.png", dpi=120)
+    fig.savefig(OUT_DIR / "profiles.png", dpi=120)
     plt.close(fig)
 
 

@@ -51,7 +51,7 @@ def test_evaluation_seed_is_not_the_development_seed():
 
 
 def test_selected_schedule_is_the_top_of_the_saved_reranking():
-    lines = (REPO / "outputs" / "W7_rerank.csv").read_text(encoding="utf-8").splitlines()
+    lines = (REPO / "scripts" / "W7" / "outputs" / "rerank.csv").read_text(encoding="utf-8").splitlines()
     first = next(csv.DictReader(line for line in lines if not line.startswith("#")))
     assert first["rank"] == "1" and first["schedule"] == label(DESIGN["selected"]["schedule"])
 

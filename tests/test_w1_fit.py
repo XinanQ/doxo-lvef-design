@@ -1,14 +1,4 @@
-"""Tests for the labels W1's fit_grid puts on each fit.
-
-The CSV regression test in test_scripts.py only tells us the output didn't change,
-not that the labels are right (it would happily accept wrong labels once the file is
-regenerated). So these use cases where we know the answer, mostly noiseless data.
-The expected numbers were worked out once with a scratch script and then checked by
-hand against the profile.
-"""
-import importlib.util
-from pathlib import Path
-
+"""Check the Week 1 profile labels on curves with known parameters."""
 import matplotlib
 matplotlib.use("Agg")      # no windows popping up during tests
 import numpy as np
@@ -17,17 +7,7 @@ from matplotlib.axes import Axes
 
 from doxo_lvef.inputs import visit_times
 
-REPO = Path(__file__).resolve().parents[1]
 TREATMENT = np.array([0.0, 2.0, 6.0, 8.0, 20.0])
-
-
-@pytest.fixture(scope="module")
-def w1():
-    # Load scripts/W1.py as a module without running its main().
-    spec = importlib.util.spec_from_file_location("W1", REPO / "scripts" / "W1.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def noiseless(w1, schedule, a, f_P, half_life):

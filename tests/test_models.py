@@ -267,7 +267,7 @@ def test_closed_form_matches_solve_ivp_over_the_whole_grid():
     # The proposal's Week 3 comparison. Every half-life on the fit grid, plus k*tau = 1 (right on
     # it, which uses the limit formula, and just off it on both sides) and k = 0. The amplitudes are
     # the largest the fit allows (6), and the times include every dose time and candidate visit week.
-    # Here the two agree to about 6e-9; 1e-6 pp is the tolerance scripts/W3.py uses.
+    # Here the two agree to about 6e-9; 1e-6 pp is the tolerance scripts/W3/verification.py uses.
     cfg = load_config()
     f = cfg["fit"]
     half_lives = np.geomspace(f["half_life_min_weeks"], f["half_life_max_weeks"], f["n_grid"])

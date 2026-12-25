@@ -1,31 +1,15 @@
-"""Week 8: the noiseless lambda screen for all 54 + 6 baseline conditions.
-
-For every generating condition and each of four schedules (the three fixed ones and the
-selected one), fit the competing model to the noiseless truth at the visits:
-
-    recovery question    truth with recovery  vs  persistent-only
-    persistent question  mixed truth          vs  recovery-only
-
-lambda = RSS(best competing fit) / sigma^2. A cell is eligible for the discrimination
-Monte Carlo if lambda >= 4 (configs/design.toml), otherwise screen-unresolved. The
-simple-null truths of each question are its null controls and aren't screened.
-
-Run from the repo root:  python scripts/W8.py   It writes
-    W8_ledger.csv        one row per truth x schedule x question
-    W8_screen_table.csv  one row per condition, lambda and status for each schedule
-"""
+"""Fit simpler models to the noiseless curves at the five visits."""
 import sys
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO / "src"))   # so we can import the package without installing it
-sys.path.insert(0, str(REPO / "scripts"))   # for save_csv from W4.py
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[1] / "src"))
 
-from W4 import save_csv   # noqa: E402
-from doxo_lvef.design import QUESTIONS, conditions, load_design, screen   # noqa: E402
-from doxo_lvef.inputs import load_config   # noqa: E402
+from doxo_lvef.results import save_csv
+from doxo_lvef.design import QUESTIONS, conditions, load_design, screen
+from doxo_lvef.inputs import load_config
 
-OUT_DIR = REPO / "outputs"
+OUT_DIR = HERE / "outputs"
 
 
 def main():
@@ -36,7 +20,7 @@ def main():
 
     header = f"# lambda_min={design['screen']['lambda_min']:g} half_life_max={cfg['fit']['half_life_max_weeks']:g}"
     OUT_DIR.mkdir(exist_ok=True)
-    save_csv(OUT_DIR / "W8_ledger.csv", rows, list(rows[0]), header)
+    save_csv(OUT_DIR / "ledger.csv", rows, list(rows[0]), header)
 
     table = {}
     for row in rows:
@@ -45,7 +29,7 @@ def main():
         line[f"lambda_{row['question']}_{row['schedule']}"] = row["lambda"]
         line[f"status_{row['question']}_{row['schedule']}"] = row["status"]
     table = list(table.values())
-    save_csv(OUT_DIR / "W8_screen_table.csv", table, list(table[0]), header)
+    save_csv(OUT_DIR / "screen_table.csv", table, list(table[0]), header)
 
     print(f"{len(truths)} conditions x {len(schedules)} schedules x {len(QUESTIONS)} questions = {len(rows)} rows")
     for question in QUESTIONS:

@@ -8,8 +8,5 @@ __pycache__/
 /data/extracted/*
 !/data/extracted/.gitkeep
 /deliverables/
-/outputs/evaluation/
-/outputs/experimental/
-/outputs/figures/
 *.npz
 *.csv.gz

@@ -1,23 +1,20 @@
-"""Week 1 pilot with three cases, three schedules and three replicates.
-
-This script keeps the original simulator, grid fit and interval rule.
-"""
+"""Simulate and fit the three pilot cases with three replicates each."""
 import csv
 import platform
 import sys
 from pathlib import Path
 
 import matplotlib
-matplotlib.use("Agg")                   # save figures to file without opening a window
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import scipy
 from scipy.optimize import lsq_linear
 
-REPO = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO / "src"))   # so we can import the package without installing it
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[1] / "src"))
 
-from doxo_lvef.identifiability import profile_interval   # noqa: E402
+from doxo_lvef.identifiability import profile_interval
 
 # Week 1 uses one stream for all cases and replicates.
 SEED = 20261019
@@ -45,7 +42,7 @@ K_GRID = np.log(2) / HALF_LIVES
 # nominal 95% profile interval is closed on both sides and is one piece (chi-square 1 df; see
 # identifiability.py).
 PROFILE_CI_LEVEL = 0.95
-OUT_DIR = REPO / "outputs"
+OUT_DIR = HERE
 
 
 # model
@@ -191,9 +188,8 @@ def main():
 
 
 def save_csv(rows):
-    OUT_DIR.mkdir(exist_ok=True)
     # Plain "\n" line endings and utf-8, so the file comes out the same on Windows and Mac.
-    with open(OUT_DIR / "W1_fits.csv", "w", newline="", encoding="utf-8") as f:
+    with open(OUT_DIR / "fits.csv", "w", newline="", encoding="utf-8") as f:
         f.write(f"# seed={SEED} n_reps={N_REPS} tau={TAU} visit_offset={VISIT_OFFSET} "
                 f"profile_ci_level={PROFILE_CI_LEVEL} ci_ends=outer_grid_bracket\n")
         f.write(f"# env: python={platform.python_version()} numpy={np.__version__} "
@@ -238,7 +234,7 @@ def plot(examples):
     axes[0, 0].legend(fontsize=8)
     fig.suptitle(f"W1 fits, replicate 0 (seed {SEED}); shading marks dosing weeks 0-7")
     fig.tight_layout()
-    fig.savefig(OUT_DIR / "W1_fits.png", dpi=120)
+    fig.savefig(OUT_DIR / "fits.png", dpi=120)
     plt.close(fig)
 
 

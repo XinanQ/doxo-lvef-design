@@ -1,72 +1,39 @@
-# Fall pilot settings (Weeks 1-5).
-#
-# This file is the one place the pilot's assumptions live, so we don't end up
-# with three slightly different copies in three scripts. One exception:
-# scripts/W1.py keeps its own settings (with its 3 replicates), simulator and
-# grid fit, so the Week 1 numbers stay a fixed reference and it still works as
-# the fallback. tests/test_config.py checks that W1 and this file still agree.
-#
-# Units: time in weeks, LVEF in percentage points (pp), doses in mg/kg before
-# normalizing. This file is frozen for the pilot handoff (Week 5, see
-# docs/weekly/W5.md). The final evaluation gets its own frozen seeds. If
-# something has to change after the freeze, write down why in docs/weekly/.
+# Fall pilot. Time is in weeks and LVEF changes are in percentage points.
 
 [seeds]
-# Development seed (W1, the pilot, the schedule search). We've already looked at
-# results from it, so it must never be used for the final evaluation. Those seeds
-# get picked and frozen separately before the final runs (Week 8 in the proposal).
+# The independent evaluation uses the seed in design.toml.
 development = 20261019
 
 [pilot]
-# Replicates per case for the fixed-schedule pilot (proposal: 20). Each
-# (case, replicate) gets its own random stream, made from the development seed,
-# the case number and the replicate number, so changing this number or the case
-# list doesn't change anybody else's noise.
+# Each case and replicate has its own draw, shared across schedules.
 n_reps = 20
 
 [dosing]
-# Eight weekly doses of 1.25 mg/kg, the first one at week 0.
 dose_mg_per_kg = 1.25
 n_doses = 8
 first_dose_week = 0.0
 interval_weeks = 1.0
-# Every dose is divided by this reference, so 1.25 mg/kg becomes q = 0.625.
+# A 1.25 mg/kg dose corresponds to q = 0.625.
 reference_mg_per_kg = 2.0
-# Effective input timescale. This is an assumption, not a measured PK half-life.
+# Assumed time constant of the input.
 tau_weeks = 0.25
 
 [visits]
-# Visit convention (confirmed in the Oct 29 reply, see docs/weekly/W1.md):
-# a visit in a dose week is taken just BEFORE that week's dose, i.e. at the
-# trough. H and G_k are continuous at a dose time, so "just before" and
-# "exactly at t_j" give the same number; in the code a dose adds exactly 0 at
-# s = 0. offset_weeks moves every FOLLOW-UP visit later (the baseline stays
-# before the first dose). Keep it at 0 unless you're doing a sensitivity check;
-# with tau = 0.25, one day after a dose already adds about 44% of its H term.
+# On dose days LVEF is measured just before the dose. Only follow-ups can shift.
 offset_weeks = 0.0
-# The pretreatment baseline. Every schedule starts here (checked in the tests),
-# and the Week 4 comparison and the Week 7 search will use it too.
 baseline_week = 0.0
-# Follow-up times we're allowed to pick from (proposal: one baseline + four of
-# these, so 126 possible schedules; also checked in the tests). Weeks 1, 2, 4
-# and 6 are dose weeks.
 candidate_weeks = [1.0, 2.0, 4.0, 6.0, 8.0, 10.0, 12.0, 16.0, 20.0]
 
 [schedules]
-# The three fixed pilot schedules. Each list is baseline + four follow-ups.
-# "uniform" is the near-uniform comparator we can get on the candidate grid,
-# not exactly equal spacing (proposal wording).
+# Baseline plus four follow-ups. Uniform spacing is approximate.
 uniform = [0.0, 4.0, 10.0, 16.0, 20.0]
 treatment = [0.0, 2.0, 6.0, 8.0, 20.0]
 late = [0.0, 6.0, 12.0, 16.0, 20.0]
 
 [truth]
-# Baseline LVEF used to simulate data.
 L0 = 75.0
 
-# The three pilot cases. b_R = a * (1 - f_P), b_P = a * f_P.
-# noise_sd 1 is meant as a group-mean SEM regime (n about 8-20 rats) and 3 as an
-# individual-animal regime. Both are illustrative, not taken from the papers.
+# b_R = a (1 - f_P) and b_P = a f_P. Both noise levels are simulated.
 [[cases]]
 a = 2.0
 f_P = 0.3
@@ -86,31 +53,13 @@ half_life_weeks = 8.0
 noise_sd = 3.0
 
 [fit]
-# Bounds for the synthetic rat experiment only. The proposal calls them numerical
-# bounds, not biological ranges.
 L0_bounds = [50.0, 95.0]
 b_R_bounds = [0.0, 6.0]
 b_P_bounds = [0.0, 6.0]
-# 6 is the declared cap on b_R for all pilot results (Nov 10 reply), so
-# "identified" always means "identified given b_R <= 6". A fit that ends with
-# b_R on the cap is fitted once more with this wider cap, to see whether its
-# class or the low end of its 95% set depends on the cap. Never wider than this.
-# Every output row says which cap it was fitted with.
+# Refit only when b_R reaches 6. The original fit still counts in the pilot.
 b_R_refit_cap = 12.0
-# Log-spaced recovery half-life grid. An interval open above at 52 weeks means
-# slower than we can resolve over 20 weeks of follow-up, which includes
-# persistence: even a 52-week half-life recovers about 23% of a deficit in 20
-# weeks. The 104-week rerun is spring work.
+# Log-spaced half-lives. The profile uses the simulated noise SD.
 half_life_min_weeks = 0.1
 half_life_max_weeks = 52.0
 n_grid = 60
-# The pilot comparison, the schedule search and Monte Carlo summaries use this
-# plain grid (fit_lvef with refine=False). Refinement between grid points is only
-# for reported numbers or decisions near a threshold (Oct 29 reply).
-# How a fitted half-life gets reported (Nov 8 reply). The best grid point is the
-# point estimate, but it always comes with its 95% profile-likelihood set: the
-# half-lives with (RSS - min RSS) / sigma^2 <= chi2.ppf(0.95, 1) = 3.8415, using
-# the true simulation sigma. The set gets one of four classes: identified (both
-# ends inside the grid), open above (reaches 52), open below (reaches 0.1) or
-# uninformative (both). scripts/W1.py keeps its own stricter Week 1 labels.
 profile_ci_level = 0.95

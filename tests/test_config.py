@@ -1,33 +1,14 @@
-"""Checks that configs/pilot.toml and the Week 1 script still agree.
-
-W1 keeps its own settings, simulator and grid fit on purpose, so the Week 1
-numbers stay a fixed reference. If someone changes the config or W1 and forgets
-the other, these tests should fail.
-"""
-import importlib.util
-from pathlib import Path
-
+"""Check the settings in the Week 1 script against pilot.toml."""
 import numpy as np
 import pytest
 
 from doxo_lvef.inputs import dosing_from_config, load_config, visit_times
 from doxo_lvef.models import params_from_case, response_basis
 
-REPO = Path(__file__).resolve().parents[1]
-
 
 @pytest.fixture(scope="module")
 def cfg():
     return load_config()
-
-
-@pytest.fixture(scope="module")
-def w1():
-    # Load scripts/W1.py as a module without running its main().
-    spec = importlib.util.spec_from_file_location("W1", REPO / "scripts" / "W1.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def test_visit_convention_is_written_in_the_config(cfg):

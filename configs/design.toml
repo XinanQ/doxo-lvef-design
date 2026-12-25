@@ -55,8 +55,7 @@ half_life_weeks = 8.0
 noise_sd = 3.0
 
 [selected]
-# The schedule that came out on top of the re-ranking (outputs/W7_rerank.csv).
-# tests/test_design.py checks that this still matches the saved re-ranking.
+# First schedule in scripts/W7/outputs/rerank.csv, with the baseline included.
 schedule = [0.0, 6.0, 10.0, 12.0, 20.0]
 
 [conditions]

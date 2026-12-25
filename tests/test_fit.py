@@ -1,7 +1,4 @@
 """Grid fits, local refinement and coverage on simulated LVEF data."""
-import importlib.util
-from pathlib import Path
-
 import numpy as np
 import pytest
 from scipy.optimize import minimize_scalar
@@ -12,7 +9,6 @@ from doxo_lvef.fit import covers_truth, fit_lvef, fit_settings, local_minima, na
 from doxo_lvef.inputs import dosing_from_config, load_config
 from doxo_lvef.models import params_from_case, response_basis, simulate_lvef
 
-REPO = Path(__file__).resolve().parents[1]
 CFG = load_config()
 DOSING = dosing_from_config(CFG)
 SETTINGS = fit_settings(CFG)
@@ -52,15 +48,6 @@ def test_refinement_moves_the_half_life_less_than_one_grid_step():
 
 
 # ---------- the other rules ----------
-
-@pytest.fixture(scope="module")
-def w1():
-    # Load scripts/W1.py as a module without running its main().
-    spec = importlib.util.spec_from_file_location("W1", REPO / "scripts" / "W1.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
 
 def w1_datasets(w1):
     """The 27 datasets W1's main() fits: same seed, same order, same paired noise."""
@@ -102,7 +89,7 @@ def test_plain_grid_gives_the_same_fits_as_w1(w1):
         classes.append(expected)
         coefs = new["profile"]["coefs"]
         assert np.all(coefs >= SETTINGS["lower"]) and np.all(coefs <= SETTINGS["upper"])
-    # docs/weekly/W3.md quotes these counts.
+    # scripts/W3/README.md quotes these counts.
     assert {c: classes.count(c) for c in set(classes)} == {"identified": 3, "open above": 6, "uninformative": 18}
 
 

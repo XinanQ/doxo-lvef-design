@@ -1,35 +1,20 @@
-"""Week 3: check the simulator two ways, and reproduce one known-truth fit.
-
-1. Analytical vs numerical. The closed form (models.simulate_states) against the
-   solve_ivp path (models.simulate_states_ode) for the pilot dosing, at every
-   half-life on the fit grid plus k*tau = 1 and k = 0. The times are a fine grid
-   from 0 to 40 weeks plus every dose time and every candidate visit week, so the
-   visits in dose weeks (the s = 0 case) are in there. They should agree to TOL.
-2. One known-truth fit. Noiseless data from a = 4, f_P = 0.3, half-life 2 weeks
-   (the proposal's Figure 2 numbers) on the treatment schedule, fitted with
-   fit.fit_lvef on the plain grid and with refinement. We know the truth, so we
-   can see whether the fit gets it back, nadir depth included. sigma = 0.25 only
-   goes into the 95% set (this case is identified at that sigma on all three
-   schedules).
-
-Run from the repo root:  python scripts/W3.py   (prints the numbers, saves outputs/W3_check.png)
-"""
+"""Check the closed form against solve_ivp and fit a noiseless two-week recovery."""
 import sys
 from pathlib import Path
 
 import matplotlib
-matplotlib.use("Agg")                 # just save the figure, don't open a window
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-REPO = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO / "src"))   # so we can import the package without installing it
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[1] / "src"))
 
-from doxo_lvef.fit import fit_lvef, fit_settings, nadir_depth, solve_at_k   # noqa: E402
-from doxo_lvef.inputs import dosing_from_config, load_config, visit_times   # noqa: E402
-from doxo_lvef.models import params_from_case, simulate_lvef, simulate_states, simulate_states_ode   # noqa: E402
+from doxo_lvef.fit import fit_lvef, fit_settings, nadir_depth, solve_at_k
+from doxo_lvef.inputs import dosing_from_config, load_config, visit_times
+from doxo_lvef.models import params_from_case, simulate_lvef, simulate_states, simulate_states_ode
 
-OUT_DIR = REPO / "outputs"
+OUT_DIR = HERE
 # Agreement tolerance for the two paths, in LVEF percentage points. Way below the noise SDs we
 # use (1 and 3 pp in the pilot), so anything that passes can't change a fit.
 TOL = 1e-6
@@ -95,7 +80,7 @@ def main():
           f"bound hits: {'yes' if refined['at_grid_end'] or refined['on_cap'] else 'none'}")
 
     plot(dosing, settings, p, t, y, grid, refined)
-    print(f"Saved {OUT_DIR / 'W3_check.png'}")
+    print(f"Saved {OUT_DIR / 'verification.png'}")
 
 
 def plot(dosing, settings, p, t, y, grid, refined):
@@ -149,8 +134,7 @@ def plot(dosing, settings, p, t, y, grid, refined):
     fig.suptitle(f"W3 checks: the two simulator paths, and a noiseless known-truth fit "
                  f"(a = {A:g}, f_P = {F_P:g}, half-life {HALF_LIFE:g} wk)", fontsize=11)
     fig.tight_layout()
-    OUT_DIR.mkdir(exist_ok=True)
-    fig.savefig(OUT_DIR / "W3_check.png", dpi=120)
+    fig.savefig(OUT_DIR / "verification.png", dpi=120)
     plt.close(fig)
 
 

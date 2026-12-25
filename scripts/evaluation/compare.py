@@ -1,4 +1,4 @@
-"""Compare the four schedules on fresh simulations. Run W8.py first."""
+"""Compare four schedules on a fresh set of paired simulations."""
 import csv
 import sys
 from itertools import combinations
@@ -7,18 +7,18 @@ from pathlib import Path
 import numpy as np
 from scipy.stats import chi2
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[1] / "src"))
 
 from doxo_lvef.batch import Profile, basis, solve
-from doxo_lvef.design import conditions, load_design
+from doxo_lvef.design import conditions, load_design, screen
 from doxo_lvef.inputs import load_config, dosing_from_config
 from doxo_lvef.fit import fit_settings
 from doxo_lvef.models import simulate_lvef
 
-OUT = ROOT / "outputs"
+OUT = HERE / "outputs"
 cfg, design = load_config(), load_design()
-plan = load_config(ROOT / "configs" / "evaluation.toml")
+plan = load_config(HERE.parents[1] / "configs" / "evaluation.toml")
 schedules = {**cfg["schedules"], "selected": design["selected"]["schedule"]}
 cases = conditions(design, cfg["truth"]["L0"])
 times = np.unique(list(schedules.values()))
@@ -30,11 +30,10 @@ sens = design["evidence"]["half_life_max_sensitivity_weeks"]
 grid104 = np.geomspace(h[0], sens, len(h))
 
 
-def load_screen():
-    with (OUT / "W8_ledger.csv").open(encoding="utf-8") as f:
-        rows = csv.DictReader(line for line in f if not line.startswith("#"))
-        return {(int(r["condition"]), r["schedule"], r["question"]): r["status"]
-                for r in rows}
+def screen_statuses():
+    # Apply the Week 8 rule once, before comparing the two half-life bounds.
+    rows = screen(cfg, design, cases, schedules)
+    return {(r["condition"], r["schedule"], r["question"]): r["status"] for r in rows}
 
 
 def save(name, rows):
@@ -43,7 +42,7 @@ def save(name, rows):
             return "" if np.isnan(x) else format(x, ".10g")
         return x
 
-    with (OUT / ("evaluation_" + name)).open("w", newline="", encoding="utf-8") as f:
+    with (OUT / name).open("w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, list(rows[0]), lineterminator="\n")
         writer.writeheader()
         for row in rows:
@@ -173,9 +172,10 @@ def decisions(delta):
 
 
 def main():
-    screen = load_screen()
-    if "failed" in screen.values():
-        raise ValueError("Check W8_ledger.csv before running the comparisons")
+    OUT.mkdir(exist_ok=True)
+    statuses = screen_statuses()
+    if "failed" in statuses.values():
+        raise ValueError("A fit failed in the noiseless screen")
     bounds = [cfg["fit"][key] for key in ("L0_bounds", "b_R_bounds", "b_P_bounds")]
     if cfg["visits"]["offset_weeks"] != 0 or bounds != [[50, 95], [0, 6], [0, 6]]:
         raise ValueError("The batch fit assumes the pilot visit offset and parameter bounds")
@@ -206,7 +206,7 @@ def main():
                        half_life=case["half_life_weeks"], sigma=s, family=case["family"])
             stats.append({**row, **describe(vals)})
             for q in ["recovery", "persistent"]:
-                status = screen[c, name, q]
+                status = statuses[c, name, q]
                 if status not in ("eligible", "null control"):
                     continue
                 wide = wide_profiles[name]
